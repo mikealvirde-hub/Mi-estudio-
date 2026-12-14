@@ -1,0 +1,30 @@
+name: Compilar APK
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.13'
+      - name: Acomodar archivos planos
+        run: |
+          mkdir -p app/src/main/java/com/mike/studio app/src/main/res/drawable
+          cp build.gradle.kts app/
+          rm build.gradle.kts
+          cp AndroidManifest.xml app/src/main/
+          cp ic_*.xml app/src/main/res/drawable/
+          cp *.kt app/src/main/java/com/mike/studio/
+      - name: Compilar
+        run: gradle :app:assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v5
+        with:
+          name: MiStudio-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
