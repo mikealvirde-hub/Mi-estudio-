@@ -112,6 +112,7 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         view.setAspectRatioMode(AspectRatioMode.Adjust)
         view.holder.addCallback(this)
         camera.setCustomAudioEffect(voice)
+        Cam.load(this)
         effects = Effects(this, camera)
         effects.interval = when { report.qualities.size >= 3 -> 50L; report.qualities.size == 2 -> 80L; else -> 150L }
 
@@ -325,7 +326,8 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         monitor.stop()
         if (camera.isStreaming || camera.isRecording) return true
         val q = quality.selectedItem as Quality
-        return camera.prepareVideo(q.width, q.height, q.fps, q.bitrate, 2, CameraHelper.getCameraOrientation(this)) &&
+        Cam.pick(q.height)
+        return camera.prepareVideo(Cam.width, Cam.height, q.fps, q.bitrate, 2, CameraHelper.getCameraOrientation(this)) &&
             camera.prepareAudio(128_000, 44100, true, true, noise.isChecked)
     }
 
@@ -416,7 +418,7 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         if (!camera.isOnPreview) {
-            camera.startPreview(CameraHelper.Facing.FRONT, 1280, 720, CameraHelper.getCameraOrientation(this))
+            camera.startPreview(CameraHelper.Facing.FRONT, Cam.width, Cam.height, CameraHelper.getCameraOrientation(this))
         }
         effects.apply()
     }

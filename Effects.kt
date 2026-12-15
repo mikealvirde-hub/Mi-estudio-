@@ -114,7 +114,6 @@ class Effects(private val activity: Activity, private val camera: RtmpCamera2) {
         if (!camera.isOnPreview && !camera.isStreaming) return
         val gl = camera.getGlInterface()
         gl.clearFilters()
-        Shape.create()?.let { gl.addFilter(it) }
         repeat(beauty) { gl.addFilter(BeautyFilterRender()) }
         if (Sharp.on) Sharp.create()?.let { gl.addFilter(it) }
         if (color == 1) gl.addFilter(GreyScaleFilterRender())
@@ -141,13 +140,15 @@ class Effects(private val activity: Activity, private val camera: RtmpCamera2) {
     }
 
     private fun draw(): Bitmap {
-        val bitmap = Bitmap.createBitmap(540, 960, Bitmap.Config.ARGB_8888)
+        val tall = 720f * Cam.width / Cam.height
+        val bitmap = Bitmap.createBitmap(540, (tall * 0.75f).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.scale(0.75f, 0.75f)
         val time = (SystemClock.uptimeMillis() % 600_000) / 1000f
         if (scene >= 0) {
             val saved = activity.getPreferences(Activity.MODE_PRIVATE)
             val defaults = scenes[scene].second
+            canvas.translate(0f, (tall - 1280f) / 2)
             Art.scene(canvas, scene, saved.getString("scene${scene}0", defaults[0]).orEmpty(),
                 saved.getString("scene${scene}1", defaults[1]).orEmpty(), time)
             return bitmap
@@ -158,12 +159,13 @@ class Effects(private val activity: Activity, private val camera: RtmpCamera2) {
             paint.strokeWidth = 14f
             paint.color = frames[frame].second
             paint.setShadowLayer(22f, 0f, 0f, frames[frame].second)
-            canvas.drawRoundRect(RectF(9f, 9f, 711f, 1271f), 36f, 36f, paint)
+            canvas.drawRoundRect(RectF(9f, 9f, 711f, tall - 9f), 36f, 36f, paint)
             paint.clearShadowLayer()
             paint.style = Paint.Style.FILL
         }
         if (season > 0) Art.season(canvas, season, time)
         if (caption.isNotEmpty()) {
+            canvas.translate(0f, tall - 1280f)
             paint.textAlign = Paint.Align.CENTER
             paint.textSize = 44f
             val width = paint.measureText(caption)

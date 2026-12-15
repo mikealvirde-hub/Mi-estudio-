@@ -43,27 +43,7 @@ fun Activity.cameraTools(camera: RtmpCamera2, effects: Effects): LinearLayout {
             }
         })
     }
-    Shape.load(this)
-    val shapeLabel = note("Proporción de la cara: ${Shape.width} %", 15f)
-    box.add(shapeLabel)
-    box.add(note("Si te ves alargado, súbela. Si te ves ancho, bájala."))
-    box.add(SeekBar(this).apply {
-        max = 65
-        progress = Shape.width - 75
-        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seek: SeekBar?, value: Int, fromUser: Boolean) {
-                if (!fromUser) return
-                Shape.width = value + 75
-                shapeLabel.text = "Proporción de la cara: ${Shape.width} %"
-                if (Shape.width != 100 && Shape.create() == null) result.text = "Este ajuste no está disponible"
-            }
-            override fun onStartTrackingTouch(seek: SeekBar?) {}
-            override fun onStopTrackingTouch(seek: SeekBar?) {
-                getPreferences(Activity.MODE_PRIVATE).edit().putInt("shape", Shape.width).apply()
-                effects.apply()
-            }
-        })
-    })
+    box.add(note("Cámara en su proporción original: ${Cam.info}"))
     toggle("Nitidez") { Sharp.on = it; effects.apply(); Sharp.create() != null }
     toggle("Estabilizador de video") { call(camera, if (it) "enableVideoStabilization" else "disableVideoStabilization") }
     toggle("Estabilizador óptico") { call(camera, if (it) "enableOpticalVideoStabilization" else "disableOpticalVideoStabilization") }
@@ -111,36 +91,36 @@ class Meter(context: android.content.Context) : View(context) {
     }
 }
 
-object Shape {
-    var width = 100
+object Cam {
+    private var sizes = listOf(1280 to 720)
+    var width = 1280
+    var height = 720
+    val info get() = "$width × $height"
 
     fun load(activity: Activity) {
-        val automatic = try {
+        try {
             val manager = activity.getSystemService(android.hardware.camera2.CameraManager::class.java)
             val front = manager.cameraIdList.first {
                 manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) ==
                     android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
             }
-            val map = manager.getCameraCharacteristics(front)
-                .get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-            val sizes = map?.getOutputSizes(android.graphics.SurfaceTexture::class.java)
-            if (sizes != null && sizes.none { it.width == 1280 && it.height == 720 }) 133 else 100
+            val data = manager.getCameraCharacteristics(front)
+            val sensor = data.get(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)!!
+            val native = sensor.width().toFloat() / sensor.height()
+            val all = data.get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)!!
+                .getOutputSizes(android.graphics.SurfaceTexture::class.java)
+                .filter { it.height <= 1080 && it.width % 2 == 0 && it.height % 2 == 0 }
+            val same = all.filter { kotlin.math.abs(it.width.toFloat() / it.height - native) < 0.03f }
+            if (same.isNotEmpty()) sizes = same.map { it.width to it.height }
         } catch (e: Exception) {
-            100
+            sizes = listOf(1280 to 720)
         }
-        width = activity.getPreferences(Activity.MODE_PRIVATE).getInt("shape", automatic)
+        pick(720)
     }
 
-    fun create(): BaseFilterRender? {
-        if (width == 100) return null
-        return try {
-            val filter = Class.forName("com.pedro.encoder.input.gl.render.filters.CropFilterRender")
-                .getDeclaredConstructor().newInstance() as BaseFilterRender
-            val wide = if (width > 100) 10000f / width else 100f
-            val tall = if (width < 100) width.toFloat() else 100f
-            if (call(filter, "setCropArea", (100f - wide) / 2f, (100f - tall) / 2f, wide, tall) == null) null else filter
-        } catch (e: Exception) {
-            null
-        }
+    fun pick(target: Int) {
+        val best = sizes.minByOrNull { kotlin.math.abs(it.second - target) } ?: return
+        width = best.first
+        height = best.second
     }
 }
