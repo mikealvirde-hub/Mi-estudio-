@@ -21,6 +21,11 @@ object Music {
     private val queue = ArrayBlockingQueue<ShortArray>(8)
     private var chunk = ShortArray(0)
     private var offset = 0
+    @Volatile private var played = 0L
+
+    fun seconds() = played / 44100f
+
+    fun title() = current?.name
 
     var tracks = listOf<Track>()
     private var current: Track? = null
@@ -55,6 +60,7 @@ object Music {
         generation++
         playing = false
         failed = false
+        played = 0
         queue.clear()
     }
 
@@ -69,6 +75,7 @@ object Music {
         out[0] = chunk[offset] * volume
         out[1] = chunk[offset + 1] * volume
         offset += 2
+        played++
     }
 
     private fun decode(context: Context, uri: Uri, id: Int) {

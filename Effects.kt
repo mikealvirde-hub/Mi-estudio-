@@ -114,6 +114,7 @@ class Effects(private val activity: Activity, private val camera: RtmpCamera2) {
         if (!camera.isOnPreview && !camera.isStreaming) return
         val gl = camera.getGlInterface()
         gl.clearFilters()
+        Shape.create()?.let { gl.addFilter(it) }
         repeat(beauty) { gl.addFilter(BeautyFilterRender()) }
         if (Sharp.on) Sharp.create()?.let { gl.addFilter(it) }
         if (color == 1) gl.addFilter(GreyScaleFilterRender())

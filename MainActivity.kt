@@ -153,7 +153,10 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         )
         val audio = column(AudioPanel(this, noise).view(), noise, listenView())
         music = MusicPanel(this)
-        val pages = listOf(connection, video, audio, music.view(), effects.overlayView())
+        val prompter = Teleprompter(this, handler)
+        val songs = music.view()
+        songs.add(prompter.controls())
+        val pages = listOf(connection, video, audio, songs, effects.overlayView())
 
         val titles = listOf(
             "Conexión: elige la plataforma y pega tu stream key.",
@@ -216,7 +219,9 @@ class MainActivity : Activity(), ConnectChecker, SurfaceHolder.Callback {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = softBackground(); setPadding(dp(8), dp(8), dp(8), dp(8)) }
         root.add(top, 0)
         root.add(liveInfo(handler), 4)
-        root.addView(glowFrame(view), LinearLayout.LayoutParams(-1, 0, 1.4f).apply { topMargin = dp(6) })
+        val stage = glowFrame(view)
+        stage.addView(prompter.screen, prompter.place())
+        root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1.4f).apply { topMargin = dp(6) })
         root.addView(meter, LinearLayout.LayoutParams(-1, dp(14)).apply { topMargin = dp(6) })
         root.add(tabs, 4)
         val scroll = ScrollView(this).apply {

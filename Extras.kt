@@ -43,6 +43,27 @@ fun Activity.cameraTools(camera: RtmpCamera2, effects: Effects): LinearLayout {
             }
         })
     }
+    Shape.load(this)
+    val shapeLabel = note("Proporción de la cara: ${Shape.width} %", 15f)
+    box.add(shapeLabel)
+    box.add(note("Si te ves alargado, súbela. Si te ves ancho, bájala."))
+    box.add(SeekBar(this).apply {
+        max = 65
+        progress = Shape.width - 75
+        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seek: SeekBar?, value: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                Shape.width = value + 75
+                shapeLabel.text = "Proporción de la cara: ${Shape.width} %"
+                if (Shape.width != 100 && Shape.create() == null) result.text = "Este ajuste no está disponible"
+            }
+            override fun onStartTrackingTouch(seek: SeekBar?) {}
+            override fun onStopTrackingTouch(seek: SeekBar?) {
+                getPreferences(Activity.MODE_PRIVATE).edit().putInt("shape", Shape.width).apply()
+                effects.apply()
+            }
+        })
+    })
     toggle("Nitidez") { Sharp.on = it; effects.apply(); Sharp.create() != null }
     toggle("Estabilizador de video") { call(camera, if (it) "enableVideoStabilization" else "disableVideoStabilization") }
     toggle("Estabilizador óptico") { call(camera, if (it) "enableOpticalVideoStabilization" else "disableOpticalVideoStabilization") }
@@ -86,6 +107,40 @@ class Meter(context: android.content.Context) : View(context) {
             val on = i * 100 / 30 < shown || (peak > 3 && i == (peak * 29 / 100).toInt())
             paint.color = Color.parseColor(if (!on) "#2A3450" else if (i < 20) "#5FBFAD" else if (i < 26) "#E8C07A" else "#E07A95")
             canvas.drawRoundRect(i * part + 2, 0f, (i + 1) * part - 2, height.toFloat(), 8f, 8f, paint)
+        }
+    }
+}
+
+object Shape {
+    var width = 100
+
+    fun load(activity: Activity) {
+        val automatic = try {
+            val manager = activity.getSystemService(android.hardware.camera2.CameraManager::class.java)
+            val front = manager.cameraIdList.first {
+                manager.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) ==
+                    android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT
+            }
+            val map = manager.getCameraCharacteristics(front)
+                .get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            val sizes = map?.getOutputSizes(android.graphics.SurfaceTexture::class.java)
+            if (sizes != null && sizes.none { it.width == 1280 && it.height == 720 }) 133 else 100
+        } catch (e: Exception) {
+            100
+        }
+        width = activity.getPreferences(Activity.MODE_PRIVATE).getInt("shape", automatic)
+    }
+
+    fun create(): BaseFilterRender? {
+        if (width == 100) return null
+        return try {
+            val filter = Class.forName("com.pedro.encoder.input.gl.render.filters.CropFilterRender")
+                .getDeclaredConstructor().newInstance() as BaseFilterRender
+            val wide = if (width > 100) 10000f / width else 100f
+            val tall = if (width < 100) width.toFloat() else 100f
+            if (call(filter, "setCropArea", (100f - wide) / 2f, (100f - tall) / 2f, wide, tall) == null) null else filter
+        } catch (e: Exception) {
+            null
         }
     }
 }
